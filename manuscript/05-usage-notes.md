@@ -4,9 +4,10 @@
 
 QPX files are plain Parquet files and can be read by any Parquet reader, including DuckDB,
 pandas and PyArrow, Polars, Apache Spark and the R arrow package. We read every view of the
-benchmark dataset of Supplementary Fig. S1, as written and after relayout, with Polars 2.1.0,
-PySpark 4.2.1 and R 4.5.3 with arrow 25.0.0, and obtained the same values as with PyArrow
-25.0.0, nested columns included, with two exceptions. Spark reads files with byte-stream-split
+benchmark dataset of Supplementary Fig. S1, as written and after relayout, and of the MaxQuant
+and FragPipe conversions of the comparison with the source tool outputs, which store scores and
+parameters as structures, with Polars 2.1.0, PySpark 4.2.1 and R 4.5.3 with arrow 25.0.0, and
+obtained the same values as with PyArrow 25.0.0, nested columns included, with two exceptions. Spark reads files with byte-stream-split
 encoded columns, which QPX writes where that encoding is smallest for floating-point values,
 only with its vectorized Parquet reader turned off
 (`spark.sql.parquet.enableVectorizedReader=false`), and R reads a missing structure as a

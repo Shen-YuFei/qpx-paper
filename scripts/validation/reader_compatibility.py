@@ -2,7 +2,9 @@
 
 R reads each view into data frames and writes it back (r_roundtrip.R), so that its values can be
 compared here. Used for the reader sentence of the Usage Notes, on the benchmark dataset of
-Supplementary Fig. S1 (scripts/benchmark/benchmark.py prepare writes the two layouts).
+Supplementary Fig. S1 (scripts/benchmark/benchmark.py prepare writes the two layouts) and on the
+MaxQuant and FragPipe conversions of converter_agreement.py, which store scores and parameters as
+structures (each given as WORKDIR/qpx).
 
     Rscript scripts/validation/r_roundtrip.R WORKDIR/qpx R_OUT/qpx
     Rscript scripts/validation/r_roundtrip.R WORKDIR/qpx-relayout R_OUT/qpx-relayout
@@ -50,7 +52,11 @@ def compare(ref: pa.Table, other: pa.Table) -> list[str]:
             continue
         try:
             got = other.column(name).cast(want.type)
-        except (pa.ArrowInvalid, pa.ArrowNotImplementedError) as error:
+        except pa.ArrowInvalid:
+            # A missing structure whose fields may not be null holds nulls in its fields, which the
+            # cast rejects; the values are compared below.
+            got = other.column(name)
+        except pa.ArrowNotImplementedError as error:
             problems.append(f"{name}: cannot cast {other.column(name).type} to {want.type}: {error}")
             continue
         if got.equals(want):
@@ -66,6 +72,7 @@ def main():
     from pyspark.sql import SparkSession
 
     spark = (SparkSession.builder.master("local[24]").config("spark.driver.memory", "24g")
+             .config("spark.driver.maxResultSize", "0")  # views are collected whole
              .config("spark.sql.session.timeZone", "UTC")
              # The vectorized reader of Spark 4.2 cannot decode BYTE_STREAM_SPLIT float columns.
              .config("spark.sql.parquet.enableVectorizedReader", "false").getOrCreate())
