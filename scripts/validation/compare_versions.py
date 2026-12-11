@@ -8,7 +8,7 @@ shared keys: their Pearson correlation and the median absolute log2 ratio. Pepti
 and row identifiers changed between specifications, so features are matched on sequence, charge,
 run and label, summing the intensities of peptidoforms that share them, and protein groups on
 their sorted accessions and label, summing over units. Both the older layout (one pg row per run
-with nested intensities) and specification 1.3 (one pg row per unit and label) are read.
+with nested intensities) and specification 1.3 and later (one pg row per unit and label) are read.
 
 Run: python scripts/validation/compare_versions.py <old version folder> <new version folder>
      [--out data/validation/versions.csv]

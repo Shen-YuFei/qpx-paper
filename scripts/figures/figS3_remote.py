@@ -1,8 +1,8 @@
 """Supplementary Figure 3: remote reads of QPX over a simulated network link.
 
 The benchmark (scripts/benchmark/remote_benchmark.py) serves the feature and pg views of the
-DIA-NN analysis of PXD041421, as written and after `qpxc transform relayout`, from a local HTTP
-server with a set latency and bandwidth, and queries them with DuckDB. It also queries a file of
+DIA-NN analysis of PXD041421, as written, after `qpxc transform relayout` and after relayout
+sorted by protein alone, from a local HTTP server with a set latency and bandwidth, and queries them with DuckDB. It also queries a file of
 the quantms portal over the real network and a local copy of it over a link set to the latency
 and bandwidth measured for that network. Its result files are in data/benchmark/PXD041421_DIANN.
 
@@ -21,8 +21,10 @@ from qpxfig import DOUBLE, MM, MUTED, ROOT, label_panels, log_axis, save
 RESULTS = ROOT / "data" / "benchmark" / "PXD041421_DIANN"
 MB = 1e6
 
-COLOURS = {"qpx": QPX, "qpx-relayout": RELAYOUT}
-OFFSETS = {"qpx": -0.14, "qpx-relayout": 0.14, "portal": -0.14, "simulated": 0.14}
+PROTEIN = "#4d8f2a"
+COLOURS = {"qpx": QPX, "qpx-relayout": RELAYOUT, "qpx-protein": PROTEIN}
+OFFSETS = {"qpx": -0.22, "qpx-relayout": 0.0, "qpx-protein": 0.22, "portal": -0.14,
+           "simulated": 0.14}
 GROUPS = {
     "Features": {
         "count_features": "Count features",
@@ -79,10 +81,11 @@ def main():
         return Line2D([], [], marker="o", ls="", ms=3.2, markerfacecolor=fill,
                       markeredgecolor=colour, markeredgewidth=0.6)
 
-    handles = [marker(QPX, QPX), marker(RELAYOUT, RELAYOUT), marker(MUTED, MUTED),
-               marker(MUTED, "white")]
-    names = ["QPX", "QPX after relayout", "Portal, real network", "Same file, simulated link"]
-    fig.legend(handles, names, loc="lower left", ncol=4, bbox_to_anchor=(0.16, 0.885),
+    handles = [marker(QPX, QPX), marker(RELAYOUT, RELAYOUT), marker(PROTEIN, PROTEIN),
+               marker(MUTED, MUTED), marker(MUTED, "white")]
+    names = ["QPX", "QPX after relayout", "Sorted by protein alone", "Portal, real network",
+             "Same file, simulated link"]
+    fig.legend(handles, names, loc="lower left", ncol=5, bbox_to_anchor=(0.16, 0.885),
                handletextpad=0.2, columnspacing=1.2, borderaxespad=0, fontsize=6)
     label_panels(fig, [a, b, c], ["Data transferred", "Query time, simulated link",
                                   "Simulated against real network"])

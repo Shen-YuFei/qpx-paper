@@ -32,8 +32,9 @@ file, and files grow quickly with the number of runs.
 Here we describe QPX, an open format for MS-based proteomics results, and a corpus of public
 datasets reprocessed and stored in it. QPX splits results into views, each stored as an Apache
 Parquet table with a typed schema: PSMs, quantified peptide features, protein groups, a
-peptide-to-protein map and protein annotations, modification sites and proteoforms, and
-fragment ion quantities and chromatograms of DIA analyses, together with sample, run, dataset,
+peptide-to-protein map and protein annotations, modification sites and proteoforms, the
+proteoform-spectrum matches and intact proteoforms of top-down analyses, and fragment ion
+quantities and chromatograms of DIA analyses, together with sample, run, dataset,
 ontology and provenance metadata. Peptidoforms are written in ProForma notation [@LeDuc_2022],
 metadata fields are mapped to terms of the Proteomics Standards Initiative mass spectrometry controlled vocabulary (PSI-MS) [@Mayer_2013] and of other controlled vocabularies, and
 the original SDRF is kept alongside the Parquet files. Expression results are exported as

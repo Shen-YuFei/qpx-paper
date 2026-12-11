@@ -54,7 +54,9 @@ a quantity for each label channel and the origin of each identification (direct,
 between runs, or secondary, from a co-fragmenting peptide of a chimeric spectrum); `pg` holds
 protein groups and their quantities; `pepmap` is a deduplicated peptide-to-protein map and
 `protein` annotates the proteins from the sequence database; `site` and `proteoform` hold
-modification-site and proteoform claims with their own error control; `fragment` and `xic` hold
+modification-site claims and claims of protein isoforms, variants and processed chains from
+peptide evidence, each with its own error control; `prsm` and `proteoform_composition` hold the
+proteoform-spectrum matches and intact proteoforms of top-down analyses; `fragment` and `xic` hold
 fragment ion quantities and extracted ion chromatograms of DIA analyses; and `mz` holds survey (MS1) and
 tandem (MS2) spectra, for example from mzML files [@Martens_2011]. Metadata views describe the samples
 (`sample`), the MS runs and their link to samples and channels (`run`), the project and its
@@ -71,7 +73,7 @@ list of (label, intensity) pairs that join to the label channels declared in the
 a channel that was identified but not quantified has a null intensity. Peptidoforms are written
 in a canonical ProForma 2.0 form [@LeDuc_2022], with fixed modifications and labels written
 inline and modifications as Unimod accessions, so the same peptidoform has the same string
-whichever tool reported it. Scores and tool-specific parameters are stored as name-value pairs,
+whichever tool reported it. Scores and tool-specific parameters are name-value pairs,
 and the ontology view maps their names to PSI-MS and other controlled vocabulary terms where a
 mapping exists [@Mayer_2013]. The schema distinguishes three kinds of column: required columns
 must be present and, unless declared nullable, non-null, nullable columns must be present but may be null, and optional
@@ -83,10 +85,11 @@ its type, requirement and description.
 
 The specification uses a `{major}.{minor}` version. During the current stabilisation period on
 the 1.x line, a minor version may change the data model; readers check the `qpx_version` of
-each file. This paper describes specification 1.3, written by QPX 1.4.0; all files in the
-deposited record follow it. Specification 1.3 introduced the canonical peptidoform described
-above and derives row identifiers differently, so the peptidoform strings and row identifiers
-of the deposited files can differ from those of older versions of the same dataset on the
+each file. This paper describes specification 1.4, written by QPX 1.4.0; all files in the
+deposited record follow it. Specification 1.4 adds the top-down views and includes the changes
+of specification 1.3, which no release wrote on its own: the canonical peptidoform described
+above and a new derivation of the row identifiers. The peptidoform strings and row identifiers
+of the deposited files can therefore differ from those of older versions of the same dataset on the
 quantms portal, and these columns cannot be used to join the two. [TBD: migrated datasets and the information they lack] The `qpxc validate`
 command checks a dataset against the schemas: column presence and types, nulls in required
 columns and nested fields, primary-key uniqueness, value ranges, file metadata and references
@@ -104,22 +107,30 @@ pages whose values cannot match a filter. Columns are compressed with Zstandard 
 each takes the encoding that is smallest on its first row group (dictionary, plain,
 byte-stream-split for floating-point values or delta for integers), since the smallest encoding
 depends on the data and not only on the column. Lists keep in one row what is read together,
-such as the channel intensities of a feature and the runs of a quantification unit.
+such as the channel intensities of a feature and the runs of a quantification unit. The
+converters for DIA-NN, MaxQuant, FragPipe, Proteome Discoverer and Spectronaut, whose outputs
+have a fixed set of scores and parameters, store these name-value lists as structures with one
+field per name, so that each score is a column of its own that a reader can select and filter on;
+the file metadata lists the columns stored this way, and the `qpx` package reads them back as
+lists.
 
 Statistics let a reader skip data only where similar values are stored together. Before
 publication, `qpxc transform relayout` can therefore sort the views by the columns of common
-lookups (`feature` by anchor protein, peptidoform, charge and run; `psm` by peptidoform,
-charge, run and scan; `pg` by anchor protein, runs and label), recording the order in the file
-metadata. Neighbouring rows then share peptidoforms and proteins, which also
-makes the files smaller. Relayout numbers the feature, protein-group and PSM identifiers in the
+lookups, recording the order in the file metadata: `psm` by peptidoform, charge, run and scan,
+and `feature` and `pg` by protein. As these two views are read by run as often as by protein,
+relayout first cuts their runs, in name order, into batches of about eight row groups of rows,
+then sorts each batch by anchor protein and further `feature` by peptidoform, charge and run and
+`pg` by runs and label. The rows of one protein then lie in about one row group per batch, and
+those of one run in the row groups of its batch. The DIA-NN converter itself writes `feature`
+and `pg` in batches of runs sorted by protein. Neighbouring rows share peptidoforms and
+proteins, which also makes the files smaller. Relayout numbers the feature, protein-group and PSM identifiers in the
 new row order: converters derive them as 64-bit hashes of the identity columns, which no
 encoding compresses, whereas consecutive numbers take almost no space under delta encoding. It
-stores score and parameter lists whose entries have the same names in every row as structures
-with one field per name, so that each score is a column of its own, and rounds measured values,
+also rounds measured values,
 keeping 12 mantissa bits for intensities and mass errors and 16 for retention times, ion
 mobilities and collisional cross sections (a relative error of at most 2^-13^ and 2^-17^), while
-scores, q-values and m/z values are left untouched. Each step is recorded in the file metadata,
-and the `qpx` package reads such files back in the logical layout. Supplementary Fig. S1 compares
+scores, q-values and m/z values are left untouched. Each step is recorded in the file metadata.
+Supplementary Fig. S1 compares
 the size, query times and memory use of the resulting files with those of the text outputs of the
 same analysis.
 
@@ -128,7 +139,7 @@ same analysis.
 [TBD: converter and QPX release of each subset] The `qpxc convert` commands of QPX 1.4.0 read the outputs of MaxQuant,
 FragPipe, DIA-NN, Spectronaut [@Bruderer_2015], Proteome Discoverer [@Orsburn_2021], OpenMS
 (consensusXML), the CPTAC Common Data Analysis Pipeline [@Rudnick_2016], mzIdentML [@Vizcaino_2017] and the quantms MSstats
-input table [@Kohler_2023]. Converters map each tool's columns to QPX fields, rewrite
+input table [@Kohler_2023], as well as the top-down results of TopPIC [@Kou_2016] and mzIdentML. Converters map each tool's columns to QPX fields, rewrite
 modification notation into the canonical ProForma form, convert units such as retention time in
 minutes to seconds, and take the sample and run metadata from an SDRF where one is given. When
 the source does not report a value, the field is left null rather than estimated: DIA-NN

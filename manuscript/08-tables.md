@@ -1,12 +1,12 @@
 # Tables
 
-Table 1: QPX views in specification 1.3, written by QPX 1.4.0. Parquet views are named
+Table 1: QPX views in specification 1.4, written by QPX 1.4.0. Parquet views are named
 `{PREFIX}.{view}.parquet`; absolute and differential expression results are AnnData files
 (`.h5ad`), and a dataset's quantification results can be exported as one MuData file
 (`{PREFIX}.h5mu`).
 
 | View | One row per | Primary key | Main content |
-|-----------|-----------|------------------|-------------------------|
+|------------|-----------|------------------|------------------------|
 | `psm` | peptide-spectrum match | `psm_id` | peptidoform, charge, run, scan, scores and q-values, protein mappings, optional peak arrays and competing modification interpretations |
 | `feature` | peptide feature in a run (one multiplet for MS1 labels) | `feature_id` | peptidoform, charge, run, retention time, quantities per label channel, q-values, protein-group assignment, identification origin (direct, transferred or secondary) |
 | `pg` | protein group, quantification unit and label | `pg_id` | member accessions and genes, runs in the unit, primary and additional quantities, q-values, peptide counts |
@@ -14,6 +14,8 @@ Table 1: QPX views in specification 1.3, written by QPX 1.4.0. Parquet views are
 | `protein` | protein accession | `accession` | entry name, description, gene, organism, length and sequence from the sequence database |
 | `site` | modification-site claim, quantification unit and label | `site_id` | protein, position, modification, q-value, localisation evidence, intensity and stoichiometry |
 | `proteoform` | protein-family member, quantification unit and label | `proteoform_id` | canonical, isoform, variant or processed-chain member, evidence, q-value and quantities |
+| `prsm` | proteoform-spectrum match of a top-down analysis | `prsm_id` | intact proteoform (sequence, termini and modifications), run, scan, precursor mass, scores, PrSM- and proteoform-level q-values, localised mass shifts, intensity of the feature |
+| `proteoform_composition` | top-down proteoform composition, quantification unit and label | `proteoform_composition_id` | protein, first and last residue, modification composition, proteoform-level q-value, number of supporting PrSMs, summed intensity |
 | `fragment` | fragment ion of a feature, label and run | `fragment_id` | ion annotation, m/z, area or height, scores, optional chromatographic arrays |
 | `xic` | extracted precursor or fragment ion trace per run and label | `xic_id` | transition, extraction coordinates, linked features, retention time and intensity arrays |
 | `mz` | spectrum | `id` | MS level, scan, precursor, timing and ion mobility metadata, peak arrays |

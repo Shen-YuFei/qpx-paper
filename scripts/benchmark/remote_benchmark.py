@@ -11,9 +11,9 @@ over the same link is the reference.
 local copy of that file served with the latency, setup time and bandwidth measured for that
 network, to show how closely the simulated link reproduces the real one.
 
-    python remote_benchmark.py run --dataset qpx=DIR --dataset qpx-relayout=DIR --prefix bench \
-        --protein P04406 --run RUN --latency-ms 50 --connect-ms 100 --bandwidth-mbit 100 \
-        --repeats 3 --out results.json
+    python remote_benchmark.py run --dataset qpx=DIR --dataset qpx-relayout=DIR \
+        --dataset qpx-protein=DIR --prefix bench --protein P04406 --run RUN \
+        --latency-ms 50 --connect-ms 100 --bandwidth-mbit 100 --repeats 3 --out results.json
     python remote_benchmark.py calibrate --url URL --file FILE --protein P04406 --run RUN \
         --proxy HOST:PORT --latency-ms L --connect-ms C --bandwidth-mbit B --repeats 3 \
         --out calibration.json

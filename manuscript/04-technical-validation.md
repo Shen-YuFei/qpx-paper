@@ -37,34 +37,36 @@ the 253,323 intensities of 7,290 protein groups matched; for the 5,141 of the 10
 `Assigned Modifications` leave out a modification given in `Modified Sequence`, the converter
 takes it from `Modified Sequence`. Where intensities matched, the largest relative difference
 between paired values was 6 × 10^-8^, the precision of the 32-bit floating-point values QPX
-stores. The conversions used QPX development commit 0f39b844. [TBD: rerun with the QPX 1.4.0 release]
+stores. The conversions used QPX 1.4.0.
 
 ## Storage and query performance
 
 On the label-free analysis of Supplementary Fig. S1 (11 runs, 542,403 PSMs), DuckDB answered
 each of four PSM queries on the `psm` view in 15 to 44 ms, with peak resident memory rising by at
-most 106 MiB, whereas pandas took 2.3 to 2.7 s and 1.5 GiB to answer them from the PSM section of
-the mzTab, with the same answers. The three feature queries took 15 to 21 ms on the `feature`
-view and 0.26 to 0.29 s on the MSstats input table, with pandas or DuckDB. Relayout reduced the
-`psm` view from 22.5 to 12.1 MB and the `feature` view from 19.8 to 12.1 MB; on this small
-dataset, read from a local disk, it changed the query times by less than 3 ms. The benchmark used
-QPX development commit 0f39b844. [TBD: rerun with the QPX 1.4.0 release]
+most 101 MiB, whereas pandas took 2.3 to 2.7 s and 1.5 GiB to answer them from the PSM section of
+the mzTab, with the same answers. The three feature queries took 16 to 23 ms on the `feature`
+view and 0.26 to 0.30 s on the MSstats input table, with pandas or DuckDB. Relayout reduced the
+`psm` view from 22.0 to 11.7 MB and the `feature` view from 20.0 to 12.2 MB; on this small
+dataset, read from a local disk, it changed the query times by at most 2 ms. The benchmark used
+QPX 1.4.0.
 
 The layout matters when files are read over a network, where every row group read costs requests
 and transfer. We served the feature and pg views of the DIA-NN analysis of PXD041421 (5,059,793
-features in 41 row groups, 547 MB) over a simulated link with 50 ms latency and 100 Mbit/s
-bandwidth and queried them with DuckDB (Supplementary Fig. S3). Reading the 1,516 features of one
-protein transferred 47.7 MB in 199 requests and took 4.3 s as written; after relayout, which
-stores them in one row group, it transferred 1.7 MB in 7 requests and took 0.7 s. Queries that
-read whole columns, such as the ten proteins with the largest summed intensity, transferred 43 to
-45 MB and took about 4 s with either layout, and a lookup by a column that the sort order does not
-follow became slower: as written, the rows of one run lie in 9 of the 41 row groups and its
-intensities took 1.3 s, against 4.0 s after relayout. Downloading the whole feature view took
-45 s, or 31 s after relayout. On a file of the quantms portal, the simulated link read the same
+features in 39 row groups, 519 MB) over a simulated link with 50 ms latency and 100 Mbit/s
+bandwidth and queried them with DuckDB (Supplementary Fig. S3). The DIA-NN converter writes the
+feature view in batches of runs, each sorted by protein, and relayout writes the same order, so
+both files read alike: the 1,516 features of one protein, which lie in one row group of each of the
+five batches, took 1.1 to 1.2 s, transferring 7.7 MB in 43 requests, and the intensities of one
+run, in 9 row groups, took 1.2 to 1.3 s, transferring 9.9 MB in 20 requests. Sorted by protein alone, the protein's
+features lay in one row group and took 0.7 s (1.8 MB in 7 requests), but the rows of the run were
+spread over all 42 row groups and its intensities took 4.0 s (43.8 MB in 86 requests). Queries that
+read whole columns, such as the ten proteins with the largest summed intensity, transferred 40 to
+43 MB and took about 4 s with every layout, and the protein-group queries took 0.6 to 0.9 s.
+Downloading the whole feature view took 44 s, or 37 s after relayout, which rounds the intensities
+and numbers the identifiers. On a file of the quantms portal, the simulated link read the same
 bytes as DuckDB did over the internet and, set to the latency and bandwidth measured for that
 connection, took 0.6 to 0.7 times as long; on that connection, the simulation underestimated the
-query times. The conversion and relayout used QPX development commit 0f39b844.
-[TBD: rerun with the QPX 1.4.0 release]
+query times. The conversion and relayout used QPX 1.4.0.
 
 ## Comparison with the originally reported results
 

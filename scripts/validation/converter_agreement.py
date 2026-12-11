@@ -3,13 +3,14 @@
 Run with Bigbio on PATH. The manifest lists the local paths and provenance of
 the inputs. By default the script writes fresh conversions beside the inputs.
 Use --reuse-qpx to check existing conversions, including the OpenMS benchmark.
-Source parsing uses pandas, DuckDB and ElementTree without importing QPX.
+Source parsing uses pandas, DuckDB, ElementTree and pyOpenMS without importing QPX.
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import math
 import re
 import subprocess
 import xml.etree.ElementTree as ET
@@ -20,6 +21,7 @@ from pathlib import Path
 import duckdb
 import numpy as np
 import pandas as pd
+from pyopenms import AASequence
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "data/validation/sources.csv"
@@ -359,6 +361,11 @@ def xml_psms(pid, run):
     ]
 
 
+def run_mz(mz, theoretical):
+    """A sub-feature's m/z, or NaN where OpenMS placed it at the theoretical m/z and measured none."""
+    return np.nan if math.isclose(mz, theoretical, rel_tol=1e-12) else np.float32(mz)
+
+
 def openms_source(path):
     maps, origin = {}, {}
     groups, psms, features = set(), [], []
@@ -387,6 +394,7 @@ def openms_source(path):
                 continue
             peptide = openms_peptide(hit.attrib["sequence"])
             charge = int(elem.attrib["charge"]) or int(hit.attrib["charge"])
+            theoretical = AASequence.fromString(hit.attrib["sequence"]).getMZ(charge)
             centroid = elem.find("centroid").attrib
             for sub in elem.findall("./groupedElementList/element"):
                 a = sub.attrib
@@ -396,7 +404,7 @@ def openms_source(path):
                         charge,
                         maps[int(a["map"])],
                         np.float32(a["rt"]),
-                        np.float32(centroid["mz"]),
+                        run_mz(float(a["mz"]), theoretical),
                         np.float32(centroid["rt"]),
                         "LFQ",
                         float(a["it"]),
@@ -455,7 +463,8 @@ def check_openms(audit, inputs, output):
         peaks,
         converted,
         key,
-        "Positive sub-feature intensities in identified consensus elements. Identical measured peaks counted once.",
+        "Positive sub-feature intensities in identified consensus elements. Identical measured peaks counted once. "
+        "observed_mz is the sub-feature m/z, null where OpenMS placed it at the theoretical m/z.",
     )
     audit.identities("feature", peaks, converted)
     audit.intensities("feature", peaks, channel_rows(converted), [*key, "label"])
@@ -915,11 +924,9 @@ def maxquant_groups(audit, path, reporters, evidence, output):
         "The one unnamed experiment aggregates the twelve fractions of evidence.txt."
     )
     qpx = qpx_proteins(output, ["is_decoy", "contaminant", "cv_params"])
+    # MaxQuant writes cv_params as a fixed struct; a flag that is not set is null.
     site_only = qpx.pop("cv_params").map(
-        lambda params: (
-            params is not None
-            and any(param["cv_name"] == "only_identified_by_site" for param in params)
-        )
+        lambda params: params is not None and params["only_identified_by_site"] is not None
     )
     qpx = qpx.loc[~(qpx.pop("is_decoy") | qpx.pop("contaminant") | site_only)]
     audit.keys(

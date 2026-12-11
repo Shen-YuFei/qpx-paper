@@ -28,6 +28,8 @@ VIEWS = [
     "protein",
     "site",
     "proteoform",
+    "prsm",
+    "proteoform_composition",
     "fragment",
     "xic",
     "mz",

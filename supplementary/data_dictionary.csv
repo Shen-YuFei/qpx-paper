@@ -19,6 +19,7 @@ psm,scan,list<int32>,yes,no,,,Scan ID (array of int components)
 psm,rt,float32,no,,,,Retention time (seconds)
 psm,ion_mobility,float32,optional,,,,Ion mobility
 psm,ccs,float32,optional,,,,"Collisional cross section in square angstroms (MS:1002954), when the producer reports one"
+psm,compensation_voltage,float32,optional,,,,FAIMS compensation voltage in volts (MS:1001581); null for non-FAIMS data
 psm,missed_cleavages,int16,no,,,,Number of missed enzymatic cleavages (MS:1003044)
 psm,protein_accessions,list<string>,no,,,,Protein accessions the peptide maps to
 psm,cross_links,list<cross_link>,optional,,,,Cross-link information for XL-MS experiments
@@ -58,7 +59,7 @@ feature,cv_params,list<cv_param>,no,,,,CV parameters
 feature,scan,list<int32>,yes,no,,,Scan ID (array of int components)
 feature,rt,float32,no,,,,Retention time (seconds); may participate in a producer-specific identity composite when it identifies the upstream Feature entity
 feature,rt_aligned,float32,optional,,,,Retention time after the tool's alignment between runs (seconds); rt is the time on this run's own clock
-feature,irt,float32,optional,,,,"Indexed retention time, in the tool's iRT scale; filled at write time from the cv_params irt and empirical_irt"
+feature,irt,float32,optional,,,,"Indexed retention time, in the tool's iRT scale: DIA-NN iRT, Spectronaut EG.iRTEmpirical"
 feature,consensus_rt,float32,optional,,,,Parent ConsensusFeature retention time; populated by the OpenMS consensusXML converter
 feature,ion_mobility,float32,no,,,,Ion mobility
 feature,ccs,float32,optional,,,,"Collisional cross section in square angstroms (MS:1002954), when the producer reports one"
@@ -82,11 +83,11 @@ feature,gg_names,list<string>,optional,,,,Gene group names (gene symbols from to
 feature,id_run_file_name,string,no,,,,Run file containing best PSM
 feature,identification_type,string,optional,,,,"How the tool identified the feature in this run: direct (its own MS/MS), transferred (matched from another run), secondary (a co-fragmenting peptide of a chimeric spectrum); null when the tool does not say"
 feature,match_score,float32,optional,,,,The tool's score for the match of a transferred identification
-feature,match_qvalue,float32,optional,,,,The tool's q-value for the match of a transferred identification
+feature,match_qvalue,float32,optional,,0,1,The tool's q-value for the match of a transferred identification
 feature,match_rt_delta,float32,optional,,,,Retention-time difference of a transferred identification from its donor (seconds)
 feature,match_mz_delta,float32,optional,,,,m/z difference of a transferred identification from its donor (Th)
 feature,imputed_labels,list<string>,optional,,,,Labels of intensities whose value the tool imputed instead of measuring; null when none are or the tool does not say
-feature,parent_ion_fraction,float32,optional,,,,Fraction of the isolation window's signal from the target precursor (0-1); isolation interference is one minus this
+feature,parent_ion_fraction,float32,optional,,0,1,Fraction of the isolation window's signal from the target precursor (0-1); isolation interference is one minus this
 feature,quant_scan,list<int32>,optional,,,,"Scan the reporter intensities were read from, as the integer components scan uses, when the producer records it; differs from scan under SPS-MS3"
 feature,quant_ms_level,int32,optional,,,,"MS level of the scan the reporter intensities were read from (2 or 3), when the producer records it"
 feature,rt_start,float32,no,,,,RT window start
@@ -102,6 +103,7 @@ pg,gg_names,list<string>,no,,,,Gene group names (gene symbols from tool output)
 pg,gg_qvalue,float64,no,,0,1,"Gene group q-value (e.g., DIA-NN GG.Q.Value)"
 pg,anchor_protein,string,yes,no,,,"Anchor/leading protein of the group — a descriptive representative for display only. NOT part of the pg_id identity (which keys on the full pg_accessions membership), and MUST NOT be used for feature->pg joins or per-protein statistics: it is not unique across groups that share a leading protein. Join feature->pg via feature.pg_ids/pg_id or full pg_accessions. See docs/spec/pg.md -> Protein group semantics."
 pg,grouped_runs,list<string>,yes,no,,,Raw files grouped into this quantification unit (fractions aggregated together; single-element for unfractionated/DIA)
+pg,anchor_run,string,optional,,,,"First run of grouped_runs, filled by the writer: a flat column for selecting runs by Parquet statistics and in readers that cannot filter a list. A fractionated unit is found by its first fraction only; use grouped_runs to find every unit holding a run."
 pg,global_qvalue,float64,no,,0,1,Global q-value at experiment level
 pg,pg_qvalue,float64,no,,0,1,Protein group q-value at run level
 pg,label,string,no,,,,"Channel/label of this quantification; retained for identified groups without a quantity, null only when identification-only input has no label context. Part of the default identity composite."
@@ -125,7 +127,7 @@ pepmap,is_unique,bool,no,,,,True if peptide maps to exactly one protein
 protein,accession,string,yes,no,,,Protein accession as the other views name it
 protein,entry_name,string,optional,,,,"Entry name of the database, such as ALBU_HUMAN"
 protein,description,string,optional,,,,Protein name from the FASTA header
-protein,gene_name,string,optional,,,,Gene symbol from the FASTA header (GN=)
+protein,gene_name,string,optional,,,,"Gene symbol from the FASTA header (GN=); null for GN=unknown, which quantms contaminant databases write for a protein without a gene"
 protein,organism,string,optional,,,,Organism from the FASTA header (OS=)
 protein,taxonomy_id,int32,optional,,,,NCBI taxonomy id from the FASTA header (OX=)
 protein,length,int32,optional,,,,Sequence length in residues
@@ -175,7 +177,81 @@ proteoform,intensity,float32,no,,0,,"Quantity of the member for this label, from
 proteoform,additional_intensities,list<additional_intensity>,no,,,,Other quantities for this row's label
 proteoform,additional_scores,list<score>,no,,,,Additional scores
 proteoform,cv_params,list<cv_param>,no,,,,CV parameters
-fragment,fragment_id,int64,yes,no,,,"Opaque identity of the row, derived from the identity_composite"
+prsm,prsm_id,int64,yes,no,,,"Opaque identity of the PrSM (int64), supplied by the producer or derived from the identity_composite declared in the footer; the primary key of this view."
+prsm,proteoform_composition_id,int64,no,,,,"The proteoform composition this spectrum matches (proteoform_composition.proteoform_composition_id). Several spectra and features support one composition; the id is derived from the composition's own identity_composite, so a prsm row links to its proteoform_composition row without a join on the sequence. Null when the spectrum does not determine the proteoform's termini, so no composition exists (see termini_determined)."
+prsm,run_file_name,string,yes,no,,,Run file containing this PrSM
+prsm,scan,list<int32>,yes,no,,,"Scan number of the spectrum, with the components of the scan convention (see Scan Numbers); a deconvoluted spectrum keeps the scan it was deconvoluted from"
+prsm,spectrum_id,int32,no,,,,Producer's index of the spectrum in the deconvoluted spectrum file (TopPIC spectrum_id); null when the producer does not name one
+prsm,spectrum_number,int32,no,,,,"Number of spectra the producer combined into the matched spectrum (TopPIC spectrum_number); 1 for a single spectrum, so it is not a row ordinal"
+prsm,sequence,string,yes,no,,,"Unmodified sequence of the proteoform, from its first to its last residue"
+prsm,peptidoform,string,yes,no,,,"ProForma 2.x notation of the proteoform: the residues of sequence with every modification the identification places, at 1-based positions of the proteoform (see Peptidoform)"
+prsm,modifications,list<modification>,no,,,,"The modifications of the matched proteoform, as a composition: one entry per modification occurrence, sorted, with an empty positions list. The localisation the spectrum supports is in mass_shifts (a residue or a range of residues)."
+prsm,modification_candidates,list<modification_candidate>,optional,,,,"Every modification the evidence considers, the ones the peptidoform places (assigned) and the ones they compete with, each with its marginal probability given this spectrum. Candidates that share an alternative_group are mutually exclusive explanations of one event (acetyl or trimethyl on one Lys; one phosphate on S4 or T5) and their probabilities sum to at most 1; a candidate without a group can co-occur with others (a SILAC label and an acetyl on one Lys). This is the same column as psm.modification_candidates; mass_shifts keeps the range the producer reports. Null when the producer reports no alternatives."
+prsm,proteoform_level,string,no,,,,"Level of the proteoform characterization on the five-level scale of Smith et al. 2019, as the producer labels it (open vocabulary, e.g. 1, 2A, 2B); null when the producer neither reports nor implies one. The level distinguishes identifications whose columns otherwise look alike, such as a fully characterized proteoform and one whose localization is incomplete. Use the same spelling across a dataset."
+prsm,modification_signature,string,yes,no,,,"Canonical composition of the modifications, the part of the proteoform's identity that is not the protein, termini or sequence: the sorted, ';'-joined mass-bearing tags (e.g. UNIMOD:36;UNIMOD:36;+15.9949), with N:/C: prefixes for terminal modifications and a residue substitution without a position as its change (A->V); empty when the proteoform has none. It distinguishes modifications that share a name or have no accession."
+prsm,charge,int16,no,,,,"Precursor charge; null when the producer reports no charge (TopPIC's PrSM XML carries masses, not charges)"
+prsm,observed_mz,float64,no,,,,"Measured precursor m/z (mzIdentML experimentalMassToCharge); null when the producer reports no m/z. A producer that reports masses fills precursor_mass instead, or both."
+prsm,calculated_mz,float64,no,,,,Theoretical m/z of the proteoform (mzIdentML calculatedMassToCharge); null when the producer reports none
+prsm,precursor_mass,float64,yes,yes,,,"Deconvoluted precursor mass (Da) of the spectrum (TopPIC ori_prec_mass), as the producer reported it, or (observed_mz - proton) * charge from a m/z. Null when the producer cannot determine it reliably, as for a large, low-abundance or co-isolated proteoform; the fragments can identify the spectrum without it."
+prsm,precursor_mass_qscore,float64,no,,,,"Confidence the producer assigns to the deconvoluted precursor mass, in [0, 1] or the producer's own normalized scale (state the scale in provenance); null when the producer reports none. Deconvolution errors such as an off-by-one-Dalton isotope error are a main source of wrong proteoform masses."
+prsm,precursor_snr,float64,no,,,,Signal-to-noise ratio of the precursor the producer reports; null when the producer reports none
+prsm,adjusted_precursor_mass,float64,no,,,,"Precursor mass (Da) after the producer adjusted it to the proteoform, e.g. for the N-terminal label and the N-terminal form (TopPIC adjusted_prec_mass); null when the producer reports none"
+prsm,proteoform_mass,float64,no,,,,"Theoretical monoisotopic mass (Da) of the annotated proteoform, including its named modifications and mass shifts; null when the producer does not compute it"
+prsm,proteoform_mass_source,string,no,,,,How the observed proteoform mass was determined: precursor (the deconvoluted precursor mass) or complementary_fragment_pairs (from pairs of complementary fragment ions). An open vocabulary: producers name their own methods. Null when the producer does not say.
+prsm,mass_error_ppm,float64,no,,,,"Mass error in ppm, 1e6 * (adjusted_precursor_mass - proteoform_mass) / proteoform_mass; null when either mass is null"
+prsm,protein_accessions,list<string>,yes,no,,,Bare accessions of the protein the proteoform comes from (see the accession rule in pg); a proteoform of unknown protein has no row
+prsm,protein_start,int32,no,,,,"Position of the proteoform's first residue in the protein (1-based, inclusive); null when the identification leaves the terminus unresolved (see termini_determined)"
+prsm,protein_end,int32,no,,,,"Position of the proteoform's last residue in the protein (1-based, inclusive); protein_end - protein_start + 1 equals len(sequence) when both are known. Null when the identification leaves the terminus unresolved."
+prsm,termini_determined,bool,no,,,,"Whether the identification resolves both proteoform termini, so protein_start and protein_end are known and the row can link to a proteoform_composition row. False when a terminus is unexplained; null when the producer does not say. protein_start and protein_end are null only when this is false."
+prsm,prev_amino_acid,string,no,,,,Residue of the protein immediately N-terminal to the proteoform (one letter); null when the proteoform starts at the protein N-terminus
+prsm,next_amino_acid,string,no,,,,Residue of the protein immediately C-terminal to the proteoform (one letter); null when the proteoform ends at the protein C-terminus
+prsm,n_terminal_form,string,no,,,,"Protein N-terminal form of the proteoform (TopPIC prot_mod name), e.g. NONE, NME (initiator Met excision), NME_ACETYLATION_<AA> or M_ACETYLATION. An open vocabulary: producers name their own forms. Null when the producer reports none."
+prsm,mass_shifts,list<mass_shift>,no,,,,"Unexpected mass shifts and the alterations that explain them, over ranges of the proteoform (TopPIC mass_shift_list); null when there are none"
+prsm,variable_ptm_num,int32,no,,,,Number of variable modifications the producer reports for the proteoform (TopPIC variable_ptm_num)
+prsm,unexpected_ptm_num,int32,no,,,,Number of unexpected mass shifts the producer reports for the proteoform (TopPIC unexpected_ptm_num)
+prsm,qvalue,float64,no,,0,1,PrSM-level q-value (TopPIC fdr): the estimated proportion of false PrSMs at least as well supported as this one; null when the producer gives none
+prsm,proteoform_qvalue,float64,no,,0,1,Proteoform-level q-value (TopPIC proteoform_fdr): the estimated proportion of false proteoforms at least as well supported; a PrSM-level q-value does not control error over proteoforms
+prsm,protein_qvalue,float64,no,,0,1,"Protein-level q-value (TopPIC protein_fdr), when the producer reports one"
+prsm,e_value,float64,no,,,,"E-value of the match (TopPIC extreme_value/e_value): the expected number of random matches at least as good; not a probability, so it may exceed 1"
+prsm,p_value,float64,no,,0,1,P-value of the match (TopPIC extreme_value/p_value)
+prsm,pass_threshold,bool,no,,,,Whether the match passed the producer's threshold (mzIdentML SpectrumIdentificationItem passThreshold); null when the producer does not say
+prsm,is_decoy,bool,yes,no,,,Decoy match flag; false when the identification did not use a target-decoy search
+prsm,rt,float32,no,,,,Retention time (seconds) of the feature's apex (TopPIC fraction_feature_time_apex)
+prsm,sample_feature_id,int64,no,,,,Producer's LC-MS feature id (TopPIC sample_feature_id): the feature the spectrum was assigned to. Not a QPX feature.feature_id; a top-down converter does not produce the feature view.
+prsm,intensity,float32,no,,0,,Intensity of the LC-MS feature the spectrum belongs to (TopPIC sample_feature_inte); null when not quantified
+prsm,label,string,no,,,,Channel of the quantity. TopPIC writes LFQ for label-free output. mzIdentML top-down writes null for identification-only output.
+prsm,mz_array,list<float32>,optional,,,,Peak m/z values of the spectrum (see Spectrum content); null unless the converter attached the spectra
+prsm,intensity_array,list<float32>,optional,,,,"Peak intensities of the spectrum, aligned with mz_array; null unless the converter attached the spectra"
+prsm,charge_array,list<int32>,optional,,,,"Charge of each annotated fragment ion, aligned with ion_type_array and the annotated peaks; null when the producer reports no fragment charges. A deconvoluted spectrum file such as TopPIC's .msalign holds them; an mzML of the precursor scan does not, because deconvolution happened before identification."
+prsm,ion_type_array,list<string>,optional,,,,"Type of each annotated fragment ion, with any neutral loss (e.g. b1, y2, a2, y5-H2O), aligned with charge_array; null when the producer reports no fragment types"
+prsm,proteo_cluster_id,int64,no,,,,Producer's cluster of proteoforms with the same mass shift composition (TopPIC proteo_cluster_id)
+prsm,prot_id,int64,no,,,,Producer's id of the protein entry in its database (TopPIC prot_id)
+prsm,additional_scores,list<score>,no,,,,"Additional scores, e.g. match_peak_num, match_fragment_num, norm_match_fragment_num (see Scores & CV Terms)"
+prsm,cv_params,list<cv_param>,no,,,,"CV parameters, e.g. the producer's own proteoform annotation string"
+proteoform_composition,proteoform_composition_id,int64,yes,no,,,"Opaque identity of the proteoform composition (int64), supplied by the producer or derived from the identity_composite declared in the footer; the primary key of this view, and the value prsm.proteoform_composition_id carries."
+proteoform_composition,sequence,string,yes,no,,,"Unmodified sequence of the proteoform, from its first to its last residue"
+proteoform_composition,peptidoform,string,yes,no,,,"ProForma 2.x notation of the proteoform: the residues of sequence with every modification the evidence places, at 1-based positions of the proteoform (see Peptidoform). Distinct combinations of modifications on one molecule are distinct rows."
+proteoform_composition,modifications,list<modification>,no,,,,"The modifications of the proteoform, as a composition: one entry per modification occurrence, sorted, with an empty positions list. The spectrum localises a modification to a residue or to a range of residues, and the localisation is in mass_shifts; it is not part of the proteoform's identity."
+proteoform_composition,modification_signature,string,yes,no,,,"Canonical composition of the modifications, the part of the proteoform's identity that is not the protein, termini or sequence: the sorted, ';'-joined mass-bearing tags (e.g. UNIMOD:36;UNIMOD:36;+15.9949), with N:/C: prefixes for terminal modifications and a residue substitution without a position as its change (A->V); empty when the proteoform has none. It distinguishes modifications that share a name or have no accession."
+proteoform_composition,protein_accession,string,yes,no,,,Bare accession of the protein the proteoform comes from (see the accession rule in pg)
+proteoform_composition,protein_start,int32,yes,no,,,"Position of the proteoform's first residue in the protein (1-based, inclusive)"
+proteoform_composition,protein_end,int32,yes,no,,,"Position of the proteoform's last residue in the protein (1-based, inclusive); protein_end - protein_start + 1 equals len(sequence)"
+proteoform_composition,prev_amino_acid,string,no,,,,Residue of the protein immediately N-terminal to the proteoform (one letter); null when the proteoform starts at the protein N-terminus
+proteoform_composition,next_amino_acid,string,no,,,,Residue of the protein immediately C-terminal to the proteoform (one letter); null when the proteoform ends at the protein C-terminus
+proteoform_composition,n_terminal_form,string,no,,,,"Protein N-terminal form of the proteoform (TopPIC prot_mod name), e.g. NONE, NME (initiator Met excision), NME_ACETYLATION_<AA> or M_ACETYLATION. An open vocabulary: producers name their own forms. Null when the producer reports none."
+proteoform_composition,mass_shifts,list<mass_shift>,no,,,,"Unexpected mass shifts and the alterations that explain them, over ranges of the proteoform (TopPIC mass_shift_list); null when there are none"
+proteoform_composition,proteoform_mass,float64,no,,,,"Theoretical monoisotopic mass (Da) of the annotated proteoform, including its named modifications and mass shifts; null when the producer does not compute it"
+proteoform_composition,proteoform_qvalue,float64,no,,0,1,Proteoform-level q-value (TopPIC proteoform_fdr): the estimated proportion of false proteoforms among the proteoforms at least as well supported. The method and population belong in provenance; a PrSM-level q-value does not control error over proteoforms (see Proteoforms).
+proteoform_composition,psm_count,int32,no,,,,"PrSMs at their cutoff that support the proteoform (one per prsm row; a spectrum with several identification hypotheses counts each). A spectrum that supports two positional isomers counts once per isomer, so the count is of supporting rows, not distinct spectra."
+proteoform_composition,is_decoy,bool,yes,no,,,Decoy proteoform flag; false when the identification did not use a target-decoy search
+proteoform_composition,grouped_runs,list<string>,yes,no,,,"Runs grouped into this quantification unit (as in pg); part of the identity, so one proteoform quantified in disjoint run groups is one row per group"
+proteoform_composition,label,string,no,,,,"Channel of the quantity and part of the identity, as in pg. TopPIC writes LFQ for label-free output. mzIdentML top-down writes null for identification-only output. A labeled producer writes one row per channel, and prsm.proteoform_composition_id names the row of its run's channel."
+proteoform_composition,intensity,float32,no,,0,,"Intensity of the proteoform: the sum of the intensities of the distinct LC-MS features its PrSMs belong to, deduplicated by the producer's feature id (TopPIC sample_feature_inte). Null when no PrSM of the proteoform names a feature; producers that report a proteoform-level abundance in newer XML may state it instead. The intensity of a feature is not summed again across the rows of co-isolated positional isomers."
+proteoform_composition,proteo_cluster_id,int64,no,,,,Producer's cluster of proteoforms with the same mass shift composition (TopPIC proteo_cluster_id)
+proteoform_composition,prot_id,int64,no,,,,Producer's id of the protein entry in its database (TopPIC prot_id)
+proteoform_composition,additional_intensities,list<additional_intensity>,no,,,,Other quantities for this row's label
+proteoform_composition,additional_scores,list<score>,no,,,,Additional scores
+proteoform_composition,cv_params,list<cv_param>,no,,,,CV parameters
 fragment,feature_id,int64,yes,no,,,The feature (feature.feature_id) the fragment belongs to
 fragment,run_file_name,string,yes,no,,,Run the fragment was measured in
 fragment,peptidoform,string,yes,no,,,Peptidoform of the precursor
@@ -245,14 +321,22 @@ mz,ion_mobility_array_unit,string,optional,,,,Unit of ion_mobility_array: 'Vs/cm
 mz,cv_params,list<cv_param>,optional,,,,CV parameters
 sample,sample_accession,string,yes,no,,,Unique sample identifier (SDRF source name)
 sample,organism,string,yes,no,,,Species (e.g. Homo sapiens)
+sample,organism_accession,string,optional,,,,Species ontology accession(s) as supplied by SDRF
 sample,organism_part,string,yes,no,,,Tissue or organ (e.g. Brain; Frontal cortex)
+sample,organism_part_accession,string,optional,,,,Tissue or organ ontology accession(s) as supplied by SDRF
 sample,disease,string,optional,,,,Disease state (omitted when absent from SDRF)
+sample,disease_accession,string,optional,,,,Disease state ontology accession(s) as supplied by SDRF
 sample,cell_line,string,optional,,,,Cell line name (omitted when absent from SDRF)
+sample,cell_line_accession,string,optional,,,,Cell line ontology accession(s) as supplied by SDRF
 sample,cell_type,string,optional,,,,Cell type (omitted when absent from SDRF)
+sample,cell_type_accession,string,optional,,,,Cell type ontology accession(s) as supplied by SDRF
 sample,sex,string,optional,,,,Biological sex (omitted when absent from SDRF)
+sample,sex_accession,string,optional,,,,Biological sex ontology accession(s) as supplied by SDRF
 sample,age,string,optional,,,,Age of specimen (omitted when absent from SDRF)
 sample,developmental_stage,string,optional,,,,Developmental stage (omitted when absent from SDRF)
+sample,developmental_stage_accession,string,optional,,,,Developmental stage ontology accession(s) as supplied by SDRF
 sample,ancestry,string,optional,,,,Ancestry category (omitted when absent from SDRF)
+sample,ancestry_accession,string,optional,,,,Ancestry category ontology accession(s) as supplied by SDRF
 sample,individual,string,optional,,,,Individual/patient identifier (omitted when absent from SDRF)
 sample,sample_description,string,optional,,,,Free-text sample description (omitted when absent from SDRF)
 run,run_accession,string,yes,no,,,Run identifier; converters write the run file stem. The primary key is run_file_name
@@ -327,7 +411,7 @@ type pg_protein,post,string,,yes,,,
 type channel_detail,label,string,,no,,,
 type channel_detail,mz,float64,,yes,,,
 type channel_detail,rt,float32,,yes,,,
-type channel_detail,qvalue,float64,,yes,,,
+type channel_detail,qvalue,float64,,yes,0,1,
 type channel_detail,evidence,float64,,yes,,,
 type protein_position,protein_accession,string,,no,,,
 type protein_position,start,int32,,no,,,
@@ -400,3 +484,16 @@ type cross_link,acceptor_position,int32,,yes,,,
 type cross_link,linker_name,string,,no,,,
 type cross_link,linker_accession,string,,yes,,,
 type cross_link,linker_mass,float64,,no,,,
+type alteration,left_bp_pos,int32,,no,,,
+type alteration,right_bp_pos,int32,,no,,,
+type alteration,alteration_type,string,,no,,,
+type alteration,mass,float64,,no,,,
+type alteration,original_amino_acid,string,,yes,,,
+type alteration,modified_amino_acid,string,,yes,,,
+type alteration,modification_name,string,,yes,,,
+type alteration,modification_accession,string,,yes,,,
+type mass_shift,left_bp_pos,int32,,no,,,
+type mass_shift,right_bp_pos,int32,,no,,,
+type mass_shift,shift,float64,,no,,,
+type mass_shift,alterations,list<alteration>,,yes,,,
+type mass_shift,fragment_count,int32,,yes,,,"Matched fragment ions that support the shift: 0 when only the precursor mass does, and null when the producer does not report it. A producer that reports no mass_shifts entry for a modification cannot state a count for it."

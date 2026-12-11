@@ -10,13 +10,14 @@ PySpark 4.2.1 and R 4.5.3 with arrow 25.0.0, and obtained the same values as wit
 encoded columns, which QPX writes where that encoding is smallest for floating-point values,
 only with its vectorized Parquet reader turned off
 (`spark.sql.parquet.enableVectorizedReader=false`), and R reads a missing structure as a
-structure with missing fields. Files rewritten by `qpxc transform relayout` may store a score or
-parameter list as a structure with one field per name, which a generic reader sees as a
-structure (in DuckDB, for example, `additional_scores.diann_cscore`); the `qpx` package reads
-them back as lists, and the file metadata lists the columns stored this way. Queries over HTTP
+structure with missing fields. Files written by the DIA-NN, MaxQuant, FragPipe, Proteome Discoverer and
+Spectronaut converters store score and parameter lists as structures with one field per name,
+which a generic reader sees as structures (in DuckDB, for example,
+`additional_scores.diann_cscore`); the `qpx` package reads them back as lists, and the file
+metadata lists the columns stored this way. Queries over HTTP
 read only the parts of a file they need: over a simulated link with 50 ms latency and 100 Mbit/s
-bandwidth, reading the features of one protein from a feature view sorted by relayout took 0.7 s,
-against 31 s to download the view (Supplementary Fig. S3). For analyses that read whole views or
+bandwidth, reading the features of one protein from the feature view of a DIA-NN analysis took 1.1 s,
+against 44 s to download the view (Supplementary Fig. S3). For analyses that read whole views or
 run many queries, we recommend downloading the dataset folder first. The query below counts the
 confidently identified
 protein groups per run in one DIA dataset:
@@ -36,7 +37,7 @@ protein groups of one protein, unnesting the list in the `SELECT` clause instead
 the row groups that cannot match.
 
 The `qpx` Python package (`pip install qpx`; this paper cites version 1.4.0, also available as
-the container image `ghcr.io/bigbio/qpx:1.4.0` [TBD: container image]) opens a dataset
+the container image `ghcr.io/bigbio/qpx:1.4.0`) opens a dataset
 folder as a single object, runs SQL across its views with DuckDB, converts tool outputs,
 validates files and exports quantification results to MuData; its documentation is at
 https://qpx.quantms.org. An example Python script in the repository of this paper

@@ -48,7 +48,7 @@ openms-consensus,PXD007683,psm,psm_rows,542403,542403,542403,0,0,,"Distinct spec
 openms-consensus,PXD007683,psm,peptidoforms,66029,66029,66029,0,0,,
 openms-consensus,PXD007683,psm,precursors,77134,77134,77134,0,0,,
 openms-consensus,PXD007683,feature,input_identified_elements,573203,573203,,,,,
-openms-consensus,PXD007683,feature,feature_rows,573203,573203,573203,0,0,,Positive sub-feature intensities in identified consensus elements. Identical measured peaks counted once.
+openms-consensus,PXD007683,feature,feature_rows,573203,573203,573203,0,0,,"Positive sub-feature intensities in identified consensus elements. Identical measured peaks counted once. observed_mz is the sub-feature m/z, null where OpenMS placed it at the theoretical m/z."
 openms-consensus,PXD007683,feature,peptidoforms,63200,63200,63200,0,0,,
 openms-consensus,PXD007683,feature,precursors,73813,73813,73813,0,0,,
 openms-consensus,PXD007683,feature,quantified_keys,573203,573203,573203,0,0,,

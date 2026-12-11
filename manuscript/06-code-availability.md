@@ -6,7 +6,7 @@
 
 The QPX specification, schemas, converters and Python package are available at
 https://github.com/bigbio/qpx under the Apache 2.0 licence; this paper describes release
-1.4.0 [TBD: release date], which writes specification 1.3, available from PyPI and as the
+1.4.0, released on 9 December 2026, which writes specification 1.4, available from PyPI and as the
 container image `ghcr.io/bigbio/qpx:1.4.0` [TBD: Zenodo DOI]. The processing workflows are available at
 https://github.com/bigbio/quantms and https://github.com/bigbio/quantmsdiann [TBD: versions], and nf-core/mhcquant at https://github.com/nf-core/mhcquant [TBD: version].
 pmultiqc is available at https://github.com/bigbio/pmultiqc, the quantms portal,

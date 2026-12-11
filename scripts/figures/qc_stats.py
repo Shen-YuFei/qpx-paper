@@ -1,4 +1,4 @@
-"""Per-run quality statistics of the corpus, computed from the QPX views (specification 1.3).
+"""Per-run quality statistics of the corpus, computed from the QPX views (specification 1.4).
 
 For every dataset folder listed in the selection table and present under --root it writes:
 
